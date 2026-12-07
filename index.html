@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleet Economics · Mobile BESS Simulator</title>
+<style>
+  :root{
+    --bg:#0c1114; --panel:#12191e; --panel2:#172026; --panel3:#1c272e;
+    --border:#24323b; --border2:#2e404b;
+    --ink:#e7eef2; --mut:#9aabb6; --faint:#647786;
+    --amber:#f2a41f; --amber2:#ffbf53; --amber-dim:rgba(242,164,31,.14);
+    --red:#e2604a; --green:#63c57d;
+    --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
+  body{padding:14px 18px 20px}
+  ::selection{background:rgba(242,164,31,.3)}
+  /* ---------- header ---------- */
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+  .brand{display:flex;align-items:baseline;gap:12px}
+  .brand h1{font-size:17px;font-weight:700;letter-spacing:.04em}
+  .brand h1 .accent{color:var(--amber)}
+  .brand .sub{font-family:var(--mono);font-size:11px;color:var(--faint);letter-spacing:.02em}
+  .hdr-actions{display:flex;gap:8px}
+  button{font-family:var(--sans);font-size:12.5px;font-weight:600;color:var(--ink);background:var(--panel2);border:1px solid var(--border2);border-radius:6px;padding:6px 12px;cursor:pointer}
+  button:hover{background:var(--panel3);border-color:#3b5460}
+  button.primary{background:var(--amber);border-color:var(--amber);color:#11160f}
+  button.primary:hover{background:var(--amber2)}
+  .claims{display:flex;flex-wrap:wrap;gap:4px 26px;font-family:var(--mono);font-size:11px;color:var(--mut);padding:8px 2px 10px;letter-spacing:.02em}
+  .claims span b{color:var(--amber2);font-weight:600}
+  /* ---------- layout ---------- */
+  .grid{display:grid;grid-template-columns:290px minmax(480px,1fr) 330px;gap:14px;align-items:start}
+  @media(max-width:1240px){.grid{grid-template-columns:290px 1fr}.grid>#results{grid-column:1/-1}}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+  .panel h2{font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:10px}
+  .panel h2 .hint{float:right;letter-spacing:0;text-transform:none;color:var(--faint)}
+  .panel+.panel{margin-top:12px}
+  /* ---------- controls ---------- */
+  .ctl{margin-bottom:12px}
+  .ctl:last-child{margin-bottom:0}
+  .ctl .row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
+  .ctl label{font-size:12px;color:var(--mut)}
+  .ctl .val{font-family:var(--mono);font-size:12.5px;color:var(--amber2);font-weight:600}
+  .ctl .val small{color:var(--faint);font-weight:400}
+  input[type=range]{width:100%;appearance:none;-webkit-appearance:none;height:4px;border-radius:2px;background:var(--border2);outline:none;margin:4px 0 2px}
+  input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--amber);border:2px solid #11160f;cursor:pointer}
+  input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--amber);border:2px solid #11160f;cursor:pointer}
+  select{background:var(--panel2);border:1px solid var(--border2);color:var(--ink);border-radius:5px;padding:4px 6px;font-size:12px;font-family:var(--sans)}
+  .seg{display:flex;border:1px solid var(--border2);border-radius:6px;overflow:hidden}
+  .seg button{flex:1;border:none;border-radius:0;background:transparent;color:var(--mut);padding:5px 0;font-size:12px}
+  .seg button.on{background:var(--amber-dim);color:var(--amber2)}
+  .mini-note{font-size:10.5px;color:var(--faint);margin-top:5px;line-height:1.4}
+  /* ---------- deployment cards ---------- */
+  .deptool{display:flex;gap:8px;margin-bottom:10px;align-items:center}
+  .deptool select{flex:1;min-width:0}
+  .card-out{position:relative}
+  .card{border:1px solid var(--border);border-radius:8px;background:var(--panel2);padding:9px 11px;margin-bottom:8px}
+  .card.off{opacity:.45}
+  .card h3{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+  .card h3 .dot{width:9px;height:9px;border-radius:2px;flex:none}
+  .card h3 .loc{font-family:var(--mono);font-size:10px;color:var(--faint);font-weight:400;letter-spacing:.03em}
+  .card .sw{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10px;color:var(--faint);cursor:pointer;user-select:none}
+  .card .sw input{accent-color:var(--amber)}
+  .card .del{margin-left:auto;background:none;border:none;color:var(--faint);font-family:var(--mono);font-size:13px;padding:2px 6px}
+  .card .del:hover{color:var(--red);background:rgba(226,96,74,.12)}
+  .card .subgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:6px}
+  .subgrid .ctl{margin-bottom:7px}
+  .card .revline{font-family:var(--mono);font-size:11.5px;color:var(--amber2);text-align:right;margin-top:4px}
+  .revline span{color:var(--faint)}
+  .card.conflict{border-color:var(--red);box-shadow:0 0 0 1px rgba(226,96,74,.35) inset}
+  .confbadge{font-family:var(--mono);font-size:10px;color:var(--red);margin-top:3px;text-align:right}
+  @media(min-width:1180px){#deplist{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;align-items:start}}
+  /* ---------- gantt ---------- */
+  .gantt-wrap{margin-top:14px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+  .gantt-wrap h2{font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:8px}
+  svg{display:block;width:100%;height:auto}
+  .chart-note{font-size:10px;color:var(--faint);margin-top:4px;font-family:var(--mono)}
+  /* ---------- results ---------- */
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:9px 11px}
+  .kpi .lbl{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+  .kpi .v{font-family:var(--mono);font-size:19px;font-weight:700;margin-top:2px;white-space:nowrap}
+  .kpi .v.pos{color:var(--amber2)} .kpi .v.neg{color:var(--red)}
+  .kpi .s{font-size:10px;color:var(--mut);margin-top:1px}
+  .kpi.wide{grid-column:1/-1}
+  .kpi.wide .v{font-size:22px}
+  .chartbox{margin-bottom:10px}
+  .chartbox h3{font-size:10.5px;font-weight:600;color:var(--mut);margin:2px 0 6px;letter-spacing:.06em;text-transform:uppercase;font-family:var(--mono)}
+  .legend{display:flex;gap:14px;font-family:var(--mono);font-size:10px;color:var(--mut);margin-bottom:6px}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  .ut-row{display:flex;align-items:center;gap:8px;margin-bottom:5px;font-family:var(--mono);font-size:11px;color:var(--mut)}
+  .ut-row .tl{width:74px;flex:none;text-align:right}
+  .ut-track{flex:1;background:var(--panel3);height:12px;border-radius:3px;overflow:hidden}
+  .ut-fill{height:100%;border-radius:3px}
+  .ut-row .tv{width:66px;flex:none;font-weight:600;color:var(--ink)}
+  .mix{display:flex;height:16px;border-radius:4px;overflow:hidden;border:1px solid var(--border)}
+  .mix div{height:100%}
+  .mixkey{margin-top:7px;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+  .mixkey .mk{display:flex;gap:6px;font-family:var(--mono);font-size:10px;color:var(--mut);align-items:baseline}
+  .mixkey .mk i{width:8px;height:8px;border-radius:2px;flex:none;transform:translateY(1px)}
+  .mixkey .mk b{margin-left:auto;color:var(--ink);font-weight:600}
+  .sm-note{font-size:10px;color:var(--faint);margin-top:8px;line-height:1.5}
+  /* ---------- footer ---------- */
+  footer{margin-top:14px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+  .fine{font-size:10.5px;color:var(--faint);max-width:760px;line-height:1.55}
+  .fine b{color:var(--mut);font-weight:600}
+  a{color:var(--amber2)}
+  a:hover{color:var(--amber)}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>FLEET <span class="accent">ECONOMICS</span> · MOBILE BESS</h1>
+    <div class="sub">Interactive decision-support prototype · illustrative assumptions<br>Portfolio demo for Power Edison · built by Bashar Alallawi</div>
+  </div>
+  <div class="hdr-actions">
+    <button id="btnCopy" title="Copy a one-page summary of the current scenario">Copy summary</button>
+    <button id="btnReset">Reset defaults</button>
+  </div>
+</header>
+
+<div class="claims">
+  <span>Deploys in <b>days</b>, stationary takes 2+ yrs</span>
+  <span><b>20+</b> proven on/off-grid applications</span>
+  <span><b>125 kW → 5 MW+</b> per unit</span>
+  <span><b>250 kWh → 6 MWh+</b> per unit</span>
+  <span>Interconnection <b>480 V → 33 kV</b></span>
+  <span><b>UL 9540a</b> · −20 °C → +45 °C</span>
+</div>
+
+<main class="grid">
+
+  <!-- ======================= CONFIG RAIL ======================= -->
+  <aside id="config">
+    <div class="panel">
+      <h2>Unit configuration</h2>
+      <div class="ctl">
+        <div class="row"><label>Power rating</label><span class="val" id="v-mw">3.0 <small>MW</small></span></div>
+        <input type="range" id="i-mw" min="0.5" max="6" step="0.1" value="3">
+      </div>
+      <div class="ctl">
+        <div class="row"><label>Energy capacity</label><span class="val" id="v-mwh">12 <small>MWh</small></span></div>
+        <input type="range" id="i-mwh" min="1" max="12" step="1" value="12">
+        <div class="mini-note" id="v-dur">Resulting duration ≈ 4.0 h</div>
+      </div>
+      <div class="ctl">
+        <div class="row"><label>Battery chemistry</label></div>
+        <div class="seg" id="seg-chem">
+          <button data-chem="LFP" class="on">LFP</button>
+          <button data-chem="NMC">NMC</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <div class="row"><label>Thermal management</label></div>
+        <div class="seg" id="seg-therm">
+          <button data-therm="Air" class="on">Air-cooled</button>
+          <button data-therm="Liquid">Liquid-cooled</button>
+        </div>
+        <div class="mini-note" id="v-clim">No cold-weather package</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Global economics <span class="hint">editable inputs</span></h2>
+      <div class="ctl">
+        <div class="row"><label>Battery capex</label><span class="val" id="v-capex">$450 <small>/ kWh</small></span></div>
+        <input type="range" id="i-capex" min="250" max="700" step="5" value="420">
+        <div class="mini-note" id="v-capmult"></div>
+      </div>
+      <div class="ctl">
+        <div class="row"><label>O&amp;M</label><span class="val" id="v-opex">$12 <small>/ kW-yr</small></span></div>
+        <input type="range" id="i-opex" min="4" max="30" step="1" value="12">
+      </div>
+      <div class="ctl">
+        <div class="row"><label>Mobilization / move</label><span class="val" id="v-mob">$60k <small></small></span></div>
+        <input type="range" id="i-mob" min="10" max="200" step="5" value="60">
+        <div class="mini-note">Trucking, interconnection &amp; decommissioning per site visit.</div>
+      </div>
+      <div class="ctl">
+        <div class="row"><label>Discount rate</label><span class="val" id="v-disc">10 <small>%</small></span></div>
+        <input type="range" id="i-disc" min="4" max="20" step="0.5" value="10">
+      </div>
+      <div class="ctl">
+        <div class="row"><label>Analysis horizon</label><span class="val" id="v-horizon">10 <small>yrs</small></span></div>
+        <input type="range" id="i-horizon" min="5" max="15" step="1" value="10">
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Stationary benchmark</h2>
+      <div class="ctl">
+        <div class="row"><label>Serves one site, this application:</label></div>
+        <select id="i-statbase" style="width:100%"></select>
+        <div class="mini-note" id="v-statnote"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Scenarios</h2>
+      <div class="seg" id="seg-preset">
+        <button data-preset="pitch" class="on">BD pitch</button>
+        <button data-preset="util">Max utilization</button>
+        <button data-preset="cni">C&amp;I focus</button>
+      </div>
+      <div class="mini-note">Presets replace the deployment schedule with a pre-built plan. For a schedule built by optimization, use Auto-optimize in the schedule panel.</div>
+    </div>
+  </aside>
+
+  <!-- ======================= SCHEDULE + GANTT ======================= -->
+  <section id="schedule">
+    <div class="gantt-wrap" style="margin-top:0">
+      <h2>Deployment schedule <span style="float:right;text-transform:none;letter-spacing:0" id="gantt-cap"></span></h2>
+      <div id="gantt"></div>
+      <div class="chart-note">Gap between blocks = idle time (no revenue earned) &amp; mobilization. Stationary benchmark sits at one site all year, earning only in its application season.</div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <h2>Where the asset earns <span class="hint">toggle, tune, add, remove</span></h2>
+      <div class="deptool">
+        <select id="i-adduc"></select>
+        <button id="btnAdd">+ Add deployment</button>
+      </div>
+      <button id="btnOpt" style="width:100%;margin-bottom:6px;background:var(--amber);border-color:var(--amber);color:#11160f">Auto-optimize deployment plan</button>
+      <div class="mini-note" id="opt-note">Finds the NPV-maximizing deployment sequence across the app library (each at current rent &amp; duration) — exact dynamic programming, move costs included, overlaps eliminated.</div>
+      <div id="deplist"></div>
+    </div>
+  </section>
+
+  <!-- ======================= RESULTS ======================= -->
+  <aside id="results">
+    <div class="panel">
+      <h2>Outcome — one unit, 10-yr life</h2>
+      <div class="kpis">
+        <div class="kpi wide">
+          <div class="lbl">Mobile NPV (redeployed fleet logic)</div>
+          <div class="v pos" id="k-npv-m">—</div>
+          <div class="s" id="k-npv-ms">—</div>
+        </div>
+        <div class="kpi">
+          <div class="lbl">Same unit, stationary</div>
+          <div class="v" id="k-npv-s">—</div>
+          <div class="s" id="k-npv-ss"></div>
+        </div>
+        <div class="kpi">
+          <div class="lbl">NPV swing vs stationary</div>
+          <div class="v pos" id="k-uplift">—</div>
+          <div class="s" id="k-uplifts">Power Edison publicly cites 4–8×</div>
+        </div>
+        <div class="kpi">
+          <div class="lbl">Mobile IRR</div>
+          <div class="v" id="k-irr">—</div>
+          <div class="s" id="k-irrs"></div>
+        </div>
+        <div class="kpi">
+          <div class="lbl">Payback</div>
+          <div class="v" id="k-pay">—</div>
+          <div class="s" id="k-pays"></div>
+        </div>
+      </div>
+
+      <div class="chartbox">
+        <h3>Cumulative net present value</h3>
+        <div class="legend"><span><i style="background:var(--amber)"></i>Mobile (redeployed)</span><span><i style="background:#5c6f7a"></i>Stationary (one site)</span></div>
+        <div id="ch-cum"></div>
+      </div>
+
+      <div class="chartbox">
+        <h3>Annual net cash flow — mobile</h3>
+        <div id="ch-cf"></div>
+        <div class="chart-note" style="margin-top:-2px">Upfront capex is spent at day zero and excluded from the bars. Red = a mobilization year — moving the asset is the price of redeployment.</div>
+      </div>
+
+      <div class="chartbox">
+        <h3>Revenue by application (mobile)</h3>
+        <div id="ch-mix"></div>
+        <div class="mixkey" id="mixkey"></div>
+      </div>
+
+      <div class="chartbox">
+        <h3>Asset earning days per year</h3>
+        <div class="ut-row"><span class="tl">Mobile</span><div class="ut-track"><div class="ut-fill" id="ut-m" style="background:var(--amber)"></div></div><span class="tv" id="ut-mv"></span></div>
+        <div class="ut-row"><span class="tl">Stationary</span><div class="ut-track"><div class="ut-fill" id="ut-s" style="background:#5c6f7a"></div></div><span class="tv" id="ut-sv"></span></div>
+        <div class="sm-note" id="res-note"></div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <div class="fine">
+    <b>How to read this:</b> every rate, capex, O&amp;M and mobilization figure is an <b>editable assumption</b> — replace them with your market's numbers before quoting anything. The model is deliberately simple (flat rates, no degradation, no taxes): it exists to show <i>relative</i> value — what redeployment does to a unit that a stationary unit cannot match.<br>
+    <b>Company facts</b> shown above (deployment speed, 20+ applications, platform specs, 4–8× thesis, revenue-sharing model) are Power Edison's public claims. <b>Sources:</b> <a href="https://poweredison.com/">platform home</a> · <a href="https://poweredison.com/technology">technology &amp; specs</a> · <a href="https://poweredison.com/solutions">applications, 4–8× cost-benefit</a> · <a href="https://poweredison.com/about">deployment speed, open roles</a> · <a href="https://poweredison.com/investors">investor thesis</a>. <b>Not affiliated with or endorsed by Power Edison.</b> Portfolio demonstration.
+  </div>
+  <div class="fine" style="max-width:300px">
+    <b>Built by</b> Bashar Alallawi — MS Business Analytics, CU Boulder.<br>
+    Optimization · simulation · energy economics framing. Code is self-contained; open <i>index.html</i> in any browser, works offline.
+  </div>
+</footer>
+
+<script>
+"use strict";
+/* ================================================================
+   USE-CASE LIBRARY — rate/season defaults are ILLUSTRATIVE inputs.
+   Company facts come from poweredison.com public pages.
+   ================================================================ */
+const UC = [
+  {id:"seasonal",  name:"Seasonal peak capacity",  loc:"Utility · constrained pocket",  color:"#f2a41f", basis:"kw",
+   rate:14, cyclesPerMonth:0,  seasonShare:0.25, seasonMonths:3,  defaultMonths:8,  blurb:"Capacity relief for summer/winter peak pockets."},
+  {id:"td",        name:"T&D upgrade deferral",    loc:"Utility · substation queue",     color:"#38a3b8", basis:"kw",
+   rate:30, cyclesPerMonth:0,  seasonShare:1.0,  seasonMonths:12, defaultMonths:24, blurb:"Bridges a 2–4 yr upgrade; utility pays deferral value."},
+  {id:"dc",        name:"Data-center energization",loc:"Large load · grid gap",          color:"#6e93d6", basis:"kw",
+   rate:40, cyclesPerMonth:0,  seasonShare:1.0,  seasonMonths:12, defaultMonths:30, blurb:"Energize a load in weeks while the utility upgrade builds."},
+  {id:"ev",        name:"EV fast-charging hub",    loc:"Fleet depot · EV Edison-style",  color:"#63a06b", basis:"kw",
+   rate:32, cyclesPerMonth:0,  seasonShare:1.0,  seasonMonths:12, defaultMonths:36, blurb:"Grid-gap bridge + demand-charge reduction for DCFC."},
+  {id:"firming",   name:"Renewables firming",      loc:"Solar PV · curtailment",         color:"#9a7fd1", basis:"mwh",
+   rate:110, cyclesPerMonth:20, seasonShare:0.5,  seasonMonths:6,  defaultMonths:6,  blurb:"Absorb curtailment, shift delivery; paid per MWh moved."},
+  {id:"fema",      name:"Emergency / FEMA response",loc:"Critical infra · disaster zone", color:"#e2684f", basis:"kw",
+   rate:55, cyclesPerMonth:0,  seasonShare:1.0,  seasonMonths:3,  defaultMonths:4,  blurb:"Premium, short-duration resilience contracts."},
+  {id:"ci",        name:"C&I demand-charge cut",   loc:"C&I · behind the meter",         color:"#4fc3d8", basis:"kw",
+   rate:26, cyclesPerMonth:0,  seasonShare:1.0,  seasonMonths:12, defaultMonths:12, blurb:"Shave peak demand charges; backup as the sales hook."},
+  {id:"res",       name:"Community resilience",    loc:"Municipality · critical loads",  color:"#a7c45a", basis:"kw",
+   rate:18, cyclesPerMonth:0,  seasonShare:0.5,  seasonMonths:6,  defaultMonths:6,  blurb:"Backup + peak relief for public facilities."}
+];
+const UC_MAP = Object.fromEntries(UC.map(u=>[u.id,u]));
+const UC_SHORT = {seasonal:"Seasonal", td:"T&D deferral", dc:"Data center", ev:"EV hub", firming:"Firming", fema:"FEMA", ci:"C&I", res:"Resilience"};
+
+/* ================================================================ STATE ================================================================ */
+const state = {
+  mw:3, mwh:12, chem:"LFP", therm:"Air",
+  capex:420, opex:12, mob:60000, disc:0.10, horizon:10,
+  statBase:"seasonal",
+  deps:[] // {uc, start, months}
+};
+
+function buildPreset(name){
+  if(name==="pitch"){
+    return [
+      {uc:"dc",   start:0.2, months:30},
+      {uc:"td",   start:2.8, months:24},
+      {uc:"ev",   start:4.8, months:36},
+      {uc:"seasonal", start:7.8, months:8},
+      {uc:"fema", start:8.5, months:4},
+      {uc:"ci",   start:9.2, months:8}
+    ];
+  }
+  if(name==="util"){
+    return [
+      {uc:"dc",   start:0.2, months:36},
+      {uc:"ev",   start:3.2, months:36},
+      {uc:"td",   start:6.2, months:24},
+      {uc:"seasonal", start:8.3, months:9},
+      {uc:"ci",   start:9.2, months:9}
+    ];
+  }
+  return [
+    {uc:"ci",   start:0.3, months:36},
+    {uc:"ev",   start:3.3, months:36},
+    {uc:"dc",   start:6.4, months:18},
+    {uc:"ci",   start:8.1, months:12},
+    {uc:"fema", start:9.3, months:4}
+  ];
+}
+
+/* ================================================================ MODEL ================================================================ */
+/* ---- v2: season windows, horizon clipping, conflict voiding, effective capex ---- */
+function chemCapexMult(){ return state.chem==="NMC" ? 1.10 : 1.0; }     // illustrative premium
+function thermCapexMult(){ return state.therm==="Liquid" ? 1.05 : 1.0; } // illustrative premium
+function effCapexPerKwh(){ return state.capex * chemCapexMult() * thermCapexMult(); }
+function spanMonths(d, horizon){ const b = Math.min(horizon, d.start + d.months/12); const a = Math.max(0, d.start); return Math.max(0, (b-a)*12); }
+function conflictMonths(deps){
+  const n = deps.length, c = new Array(n).fill(0);
+  for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){
+    const a1=deps[i].start, b1=deps[i].start + deps[i]._span/12;
+    const a2=deps[j].start, b2=deps[j].start + deps[j]._span/12;
+    const ov = Math.max(0, Math.min(b1,b2) - Math.max(a1,a2)) * 12;
+    c[i]+=ov; c[j]+=ov;
+  }
+  return c;
+}
+function depEffMonths(d){ return Math.max(0, d._span - d._conf); }
+function depTotalRev(d, kW, kWh){
+  const uc = UC_MAP[d.uc], eff = depEffMonths(d);
+  if(uc.basis==="kw") return uc.rate * kW * eff * uc.seasonShare;
+  return uc.rate * (kWh/1000) * uc.cyclesPerMonth * eff * uc.seasonShare;
+}
+function overlapMonths(tStart, durMonths, y){
+  const a = tStart, b = tStart + durMonths/12;
+  return Math.max(0, Math.min(b, y+1) - Math.max(a, y)) * 12;
+}
+function runMobile(){
+  const {mw, mwh, opex, disc, horizon} = state;
+  const kW = mw*1000, kWh = mwh*1000, capexTotal = effCapexPerKwh()*kWh, mob = state.mob;
+  const deps = state.deps.filter(d=>d.off!==true);
+  deps.forEach(d=>d._span = spanMonths(d, horizon));
+  const confs = conflictMonths(deps);
+  deps.forEach((d,i)=>d._conf = confs[i]);
+  const revenue = new Array(horizon).fill(0);
+  for(const d of deps){
+    const tot = depTotalRev(d, kW, kWh), denom = Math.max(1, d._span);
+    for(let y=0;y<horizon;y++){ const share = Math.min(1, overlapMonths(d.start, d.months, y)/denom); revenue[y] += tot*share; }
+  }
+  const movesPerYr = new Array(horizon).fill(0);
+  for(const d of deps){
+    if(d.start>=0 && d.start<horizon) movesPerYr[Math.min(horizon-1, Math.floor(d.start))] += mob;
+  }
+  const cf = [];
+  for(let y=0;y<horizon;y++) cf.push(revenue[y] - opex*kW - movesPerYr[y]);
+  const npv = -capexTotal + cf.reduce((s,c,y)=>s + c/Math.pow(1+disc, y+1), 0);
+  const irr = calcIRR(cf, capexTotal);
+  let cum=0, pay=-1;
+  for(let y=0;y<horizon;y++){ cum += cf[y]; if(pay<0 && cum>=capexTotal) pay=y+1; }
+  const totalRev = revenue.reduce((a,b)=>a+b,0);
+  const effMonths = deps.reduce((s,d)=>s+depEffMonths(d),0);
+  const earningDays = Math.min(365, effMonths/12/horizon*365);
+  return {cf, revenue, npv, irr, pay, totalRev, earningDays, capexTotal,
+    moves: movesPerYr.reduce((a,b)=>a+b,0),
+    conflicts: deps.filter(d=>d._conf>0.001).length,
+    revByUc: revByUseCase(deps, kW, kWh)};
+}
+function revByUseCase(deps, kW, kWh){
+  const out = {};
+  for(const d of deps) out[d.uc] = (out[d.uc]||0) + depTotalRev(d, kW, kWh);
+  return out;
+}
+function runStationary(){
+  const {mw, mwh, opex, disc, horizon, statBase} = state;
+  const kW = mw*1000, kWh = mwh*1000, capexTotal = effCapexPerKwh()*kWh;
+  const uc = UC_MAP[statBase];
+  const revPerYear = uc.basis==="kw"
+    ? uc.rate * kW * uc.seasonMonths
+    : uc.rate * (kWh/1000) * uc.cyclesPerMonth * uc.seasonMonths;
+  const cf = []; for(let y=0;y<horizon;y++) cf.push(revPerYear - opex*kW);
+  const npv = -capexTotal + cf.reduce((s,c,y)=>s + c/Math.pow(1+disc, y+1), 0);
+  const irr = calcIRR(cf, capexTotal);
+  const earningDays = (uc.seasonMonths/12)*365;
+  return {cf, npv, irr, revPerYear, earningDays, capexTotal};
+}
+function calcIRR(cf, capexTotal){
+  // NPV as fn of rate r (annual discount); solve on [-0.99, 10]
+  let lo=-0.99, hi=10;
+  const f = r => -capexTotal + cf.reduce((s,c,y)=>s + c/Math.pow(1+r, y+1), 0);
+  if(f(lo)<=0) return null;               // already profitable everywhere -> unbounded
+  if(f(hi)>0) return -1*100;              // never profitable
+  for(let i=0;i<120;i++){
+    const mid=(lo+hi)/2;
+    if(f(mid)>0) lo=mid; else hi=mid;
+  }
+  return lo;
+}
+function cumNpvArr(cf, disc, capexTotal){
+  let cum=-capexTotal; const arr=[cum];
+  for(let y=0;y<cf.length;y++){ cum += cf[y]/Math.pow(1+disc, y+1); arr.push(cum); }
+  return arr;
+}
+
+/* ================================================================ OPTIMIZER ================================================================ */
+/* Exact DP over use-case subsets: finds the NPV-maximizing packed deployment sequence.
+   Objective per block = discounted revenue (season-window aware) minus discounted move cost. */
+function blockNpv(ucId, tStart, months, kW, kWh, disc, horizon, mob){
+  const u = UC_MAP[ucId];
+  const span = spanMonths({start:tStart, months}, horizon);
+  if(span<=0) return -1e18;
+  const dummy = {uc:ucId, _span:span, _conf:0};
+  const tot = depTotalRev(dummy, kW, kWh);
+  let pv = 0;
+  for(let y=0;y<horizon;y++){
+    const share = Math.min(1, overlapMonths(tStart, months, y)/span);
+    if(share>0) pv += tot*share/Math.pow(1+disc, y+1);
+  }
+  pv -= mob/Math.pow(1+disc, tStart+0.05);
+  return pv;
+}
+function optimizePlan(){
+  const {mw, mwh, mob, disc, horizon} = state;
+  const kW=mw*1000, kWh=mwh*1000;
+  const offUcs = new Set(state.deps.filter(d=>d.off===true).map(d=>d.uc));
+  const cardMonths = {};
+  state.deps.forEach(d=>{ if(d.off!==true) cardMonths[d.uc]=d.months; });
+  const ids=[], monthsMap={};
+  for(const u of UC){ if(!offUcs.has(u.id)){ ids.push(u.id); monthsMap[u.id]=cardMonths[u.id]||u.defaultMonths; } }
+  const N = ids.length;
+  const dp = new Array(1<<N).fill(null);
+  dp[0] = {v:0, last:-1};
+  for(let mask=1; mask<(1<<N); mask++){
+    let best={v:-Infinity, last:-1};
+    for(let j=0;j<N;j++){
+      if(!((mask>>j)&1)) continue;
+      const prev = dp[mask^(1<<j)];
+      let t=0; for(let k=0;k<N;k++) if(((mask^(1<<j))>>k)&1) t += monthsMap[ids[k]];
+      t/=12;
+      const mj = monthsMap[ids[j]];
+      if(t + mj/12 > horizon + 1e-9) continue;
+      const v = prev.v + blockNpv(ids[j], t, mj, kW, kWh, disc, horizon, mob);
+      if(v > best.v) best = {v, last:j};
+    }
+    dp[mask] = best;
+  }
+  let bestMask=0;
+  for(let m=1; m<(1<<N); m++) if(dp[m].v > dp[bestMask].v) bestMask=m;
+  const order=[]; let mask=bestMask;
+  while(mask){ const j=dp[mask].last; order.push(ids[j]); mask ^= (1<<j); }
+  order.reverse();
+  const deps=[]; let t=0;
+  for(const id of order){ deps.push({uc:id, start:t, months:monthsMap[id]}); t += monthsMap[id]/12; }
+  return {deps, order, contribution: dp[bestMask].v};
+}
+function applyOptimized(){
+  const before = runMobile().npv;
+  const res = optimizePlan();
+  state.deps = res.deps;
+  state.optMsg = "";
+  render();
+  const after = runMobile().npv;
+  state.optMsg = "Auto-optimized: re-packed " + res.order.length + " deployments (" + res.order.map(id=>UC_SHORT[id]).join(" → ") + "). Mobile NPV went " + M(before) + " → " + M(after) + ". Exact DP over the app library — discounted NPV, move costs included, overlaps eliminated.";
+  document.getElementById("opt-note").textContent = state.optMsg;
+}
+
+/* ================================================================ FORMAT HELPERS (single source of truth) ================================================================ */
+const M = (x)=> (x>=0? "+" : "−") + "$" + Math.abs(x/1e6).toFixed(2) + "M";
+const Mnum = (x)=> (x>=0?"+":"−") + "$" + Math.abs(x/1e6).toFixed(2) + "M";
+const kd = (x)=> "$" + Math.round(x/1000) + "k";
+const pct = (x)=> (x*100).toFixed(0) + "%";
+const days = (x)=> Math.round(x) + " days";
+
+/* ================================================================ RENDER ================================================================ */
+function render(){
+  const {mw, mwh, capex, opex, disc, horizon, statBase} = state;
+  document.getElementById("v-mw").innerHTML = mw.toFixed(1)+" <small>MW</small>";
+  document.getElementById("v-mwh").innerHTML = mwh+" <small>MWh</small>";
+  document.getElementById("v-dur").textContent = "Resulting duration ≈ " + (mwh/mw).toFixed(1) + " h";
+  document.getElementById("v-capex").innerHTML = "$"+capex+" <small>/ kWh</small>";
+  document.getElementById("v-opex").innerHTML = "$"+opex+" <small>/ kW-yr</small>";
+  document.getElementById("v-mob").innerHTML = kd(state.mob);
+  document.getElementById("v-disc").innerHTML = (disc*100).toFixed(0)+" <small>%</small>";
+  document.getElementById("v-horizon").innerHTML = horizon+" <small>yrs</small>";
+  document.getElementById("v-clim").textContent = state.chem==="LFP"
+    ? (state.therm==="Liquid" ? "Liquid-cooled · LFP" : "Air-cooled · LFP")
+    : (state.therm==="Liquid" ? "Liquid-cooled · NMC" : "Air-cooled · NMC");
+  document.getElementById("v-capmult").textContent = "Effective " + Math.round(effCapexPerKwh()*10)/10 + " $/kWh incl. chemistry &amp; cooling adjustments (NMC +10%, liquid +5% — illustrative).";
+
+  const mob = runMobile();
+  const sta = runStationary();
+  const discr = state.disc;
+
+  /* --- KPIs --- */
+  const kM = document.getElementById("k-npv-m");
+  kM.className = "v " + (mob.npv>=0? "pos":"neg");
+  kM.textContent = M(mob.npv);
+  document.getElementById("k-npv-ms").textContent = "IRR " + (mob.irr==null? "—" : (mob.irr<0? "n/a" : pct(mob.irr))) + " · capex " + Mnum(-mob.capexTotal) + " · " + state.deps.length + " moves " + kd(mob.moves);
+  const kS = document.getElementById("k-npv-s");
+  kS.className = "v " + (sta.npv>=0? "pos":"neg");
+  kS.textContent = M(sta.npv);
+  document.getElementById("k-npv-ss").textContent = "one site, " + UC_MAP[statBase].name.split(" ")[0] + ", " + UC_MAP[statBase].seasonMonths + " mo/yr · IRR " + (sta.irr==null? "—" : (sta.irr<0? "n/a" : pct(sta.irr)));
+  const swing = mob.npv - sta.npv;
+  const kU = document.getElementById("k-uplift");
+  kU.className = "v " + (swing>=0? "pos":"neg");
+  kU.textContent = M(swing);
+  document.getElementById("k-uplifts").textContent = "mobile minus stationary — redeployment turns a " + (sta.npv<0? "losing" : "barely positive") + " single-site asset into " + (mob.npv>=0? "a positive one" : "a smaller loss") + ". Power Edison publicly claims a 4–8× cost-benefit vs stationary.";
+  document.getElementById("k-irr").textContent = mob.irr==null? "—" : (mob.irr<0? "n/a" : pct(mob.irr));
+  document.getElementById("k-irrs").textContent = mob.irr==null? "No internal rate (always positive)" : (mob.irr<0? "No positive NPV at any discount" : "over " + horizon + "-yr life, net of all moves");
+  document.getElementById("k-pay").textContent = mob.pay<0 ? "—" : "yr " + mob.pay;
+  document.getElementById("k-pays").textContent = mob.pay<0 ? "Not reached in horizon" : "cumulative CF crosses capex";
+
+  const una = Math.max(0, (mob.earningDays/365));
+  const uns = Math.max(0, sta.earningDays/365);
+  const wM = Math.min(100, una/Math.max(0.0001, Math.max(una,uns))*100);
+  const wS = Math.min(100, uns/Math.max(0.0001, Math.max(una,uns))*100);
+  document.getElementById("ut-m").style.width = wM.toFixed(1)+"%";
+  document.getElementById("ut-s").style.width = wS.toFixed(1)+"%";
+  document.getElementById("ut-mv").textContent = days(mob.earningDays);
+  document.getElementById("ut-sv").textContent = days(sta.earningDays);
+  const mobPerKwYr = Math.round(mob.totalRev/(mw*1000)/horizon);
+  const staPerKwYr = Math.round(sta.revPerYear/(mw*1000));
+  document.getElementById("res-note").textContent = "Earned per kW per year: mobile $" + mobPerKwYr + " vs stationary $" + staPerKwYr + " — the same physical unit, different life. Seasonal &amp; firming apps pay only inside their season window (" + Math.round(UC_MAP.seasonal.seasonMonths) + " &amp; " + UC_MAP.firming.seasonMonths + " mo/yr); parked time outside the window earns nothing. (Illustrative rents — replace with your contract deck.)";
+  const su = UC_MAP[statBase];
+  document.getElementById("v-statnote").textContent = "Stationary earns " + su.seasonMonths + " mo/yr (" + su.name + ") then sits idle — " + (12-su.seasonMonths) + " idle months/yr.";
+
+  /* --- charts --- */
+  drawCum(mob.cf, sta.cf, discr, mob.capexTotal);
+  drawCF(mob.cf, discr);
+  drawMix(mob.revByUc, mw);
+  drawGantt();
+  fillDeplist();
+  fillAddSelect();
+  document.getElementById("gantt-cap").textContent = state.deps.length + " deployments · " + Math.round(state.deps.reduce((s,d)=>s+d.months,0)) + " months deployed" + (mob.conflicts ? " · " + mob.conflicts + " overlapping deployments earn $0 on conflicted months" : "");
+  document.getElementById("opt-note").textContent = state.optMsg || "Finds the NPV-maximizing deployment sequence across the app library (each at current rent &amp; duration) — exact dynamic programming, move costs included, overlaps eliminated.";
+}
+
+/* ================================================================ SVG CHARTS ================================================================ */
+function svgWrap(inner, w, h){ return '<svg viewBox="0 0 '+w+' '+h+'" role="img">'+inner+'</svg>'; }
+
+function drawCum(cfM, cfS, disc, capexT){
+  const W=330, H=168, L=38, R=8, T=8, B=20;
+  const arrM = cumNpvArr(cfM, disc, capexT);
+  const arrS = cumNpvArr(cfS, disc, capexT);
+  const all = arrM.concat(arrS);
+  const {mn, mx, step} = niceTicks(Math.min(...all, 0), Math.max(...all));
+  const X = i => L + (i/(cfM.length))*(W-L-R);
+  const Y = v => T + (mx-v)/(mx-mn)*(H-T-B);
+  let grid="", lbl="";
+  for(let v=mn; v<=mx+1e-9; v+=step){
+    const y = Y(v);
+    grid += '<line x1="'+L+'" y1="'+y.toFixed(1)+'" x2="'+(W-R)+'" y2="'+y.toFixed(1)+'" stroke="#24323b" stroke-width="1"/>';
+    lbl += '<text x="'+(L-5)+'" y="'+(y+3).toFixed(1)+'" fill="#647786" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">'+fmtAxis(v)+'</text>';
+  }
+  let pM="", pS="";
+  arrM.forEach((v,i)=> pM += (i? " L":"M") + X(i).toFixed(1) + " " + Y(v).toFixed(1));
+  arrS.forEach((v,i)=> pS += (i? " L":"M") + X(i).toFixed(1) + " " + Y(v).toFixed(1));
+  const zeroY = Y(0);
+  const inx = (0>=mn && 0<=mx)
+    ? '<line x1="'+L+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-R)+'" y2="'+zeroY.toFixed(1)+'" stroke="#3b5460" stroke-width="1" stroke-dasharray="3 3"/>'
+    : "";
+  let tix="";
+  for(let y=0;y<=cfM.length;y++) tix += '<text x="'+X(y).toFixed(1)+'" y="'+(H-6)+'" fill="#647786" font-size="8.5" text-anchor="middle" font-family="ui-monospace,monospace">'+(y)+'</text>';
+  document.getElementById("ch-cum").innerHTML = svgWrap(
+    grid+lbl+
+    '<path d="'+pS+'" fill="none" stroke="#5c6f7a" stroke-width="2"/>'+
+    '<path d="'+pM+'" fill="none" stroke="#f2a41f" stroke-width="2.5"/>'+
+    inx+tix+
+    '<circle cx="'+X(arrM.length-1).toFixed(1)+'" cy="'+Y(arrM[arrM.length-1]).toFixed(1)+'" r="3" fill="#ffbf53"/>'
+  , W, H);
+}
+function drawCF(cf){
+  const W=330, H=150, L=34, R=6, T=8, B=20;
+  const {mn, mx, step} = niceTicks(Math.min(0, ...cf), Math.max(...cf));
+  const X = i => L + (i+0.5)/cf.length*(W-L-R);
+  const bh = v => Math.max(2, Math.abs(v)/(mx-mn)*(H-T-B));
+  const Y0 = T + (mx-0)/(mx-mn)*(H-T-B);
+  const Y = v => v>=0 ? Y0 - bh(v) : Y0;
+  let grid="", lbl="";
+  for(let v=mn; v<=mx+1e-9; v+=step){
+    const y = Y(v);
+    grid += '<line x1="'+L+'" y1="'+y.toFixed(1)+'" x2="'+(W-R)+'" y2="'+y.toFixed(1)+'" stroke="#24323b"/>';
+    lbl += '<text x="'+(L-4)+'" y="'+(y+3).toFixed(1)+'" fill="#647786" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">'+fmtAxis(v)+'</text>';
+  }
+  let bars="";
+  cf.forEach((v,i)=>{
+    const col = v<0 ? "#d95f4a" : "#f2a41f";
+    bars += '<rect x="'+(X(i)-6).toFixed(1)+'" y="'+Y(v).toFixed(1)+'" width="12" height="'+bh(v).toFixed(1)+'" fill="'+col+'" opacity="0.9"/>';
+  });
+  let tix="";
+  for(let y=0;y<cf.length;y++) tix += '<text x="'+X(y).toFixed(1)+'" y="'+(H-6)+'" fill="#647786" font-size="8.5" text-anchor="middle" font-family="ui-monospace,monospace">'+(y+1)+'</text>';
+  document.getElementById("ch-cf").innerHTML = svgWrap(grid+lbl+bars+tix, W, H);
+}
+function drawMix(revByUc, mw){
+  const entries = Object.entries(revByUc).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
+  const total = entries.reduce((s,e)=>s+e[1],0);
+  let stack="", keys="";
+  let acc=0;
+  for(const [id, v] of entries){
+    const uc = UC_MAP[id];
+    const w = total>0 ? v/total*100 : 0;
+    stack += '<div style="width:'+w.toFixed(2)+'%;background:'+uc.color+'" title="'+uc.name+'"></div>';
+    keys += '<div class="mk"><i style="background:'+uc.color+'"></i>'+uc.name+'<b>'+Mnum(v)+'</b></div>';
+  }
+  document.getElementById("ch-mix").innerHTML = '<div class="mix">'+ (stack||"<div style='width:100%;background:#24323b'></div>") +'</div>';
+  document.getElementById("mixkey").innerHTML = keys || '<div class="mk">No revenue — add deployments</div>';
+}
+function drawGantt(){
+  const W=640, H=60, T=12;
+  const years = state.horizon;
+  const X = y => y/years*W;
+  let grid="", tix="";
+  for(let y=0;y<=years;y++){
+    const x=X(y);
+    grid += '<line x1="'+x.toFixed(1)+'" y1="'+T+'" x2="'+x.toFixed(1)+'" y2="'+(T+40)+'" stroke="#24323b" stroke-width="1"/>';
+    tix += '<text x="'+x.toFixed(1)+'" y="'+(H-4)+'" fill="#647786" font-size="9" text-anchor="middle" font-family="ui-monospace,monospace">'+(y)+'</text>';
+  }
+  let mSegs="";
+  const act = state.deps.filter(d=>d.off!==true);
+  act.forEach(d=>d._span = spanMonths(d, years));
+  const gconfs = conflictMonths(act);
+  act.forEach((d,i)=>d._conf = gconfs[i]);
+  for(const d of act){
+    const x1 = X(Math.max(0,d.start)), x2 = X(Math.min(years, d.start + d.months/12));
+    if(x2-x1<0.3) continue;
+    mSegs += '<rect x="'+x1.toFixed(1)+'" y="'+(T+6)+'" width="'+(x2-x1).toFixed(1)+'" height="15" rx="2" fill="'+UC_MAP[d.uc].color+'" opacity="0.92"'+(d._conf>0.001? ' stroke="#e2604a" stroke-width="1.5"':'')+'/>';
+  }
+  const statRec = '<rect x="'+X(0).toFixed(1)+'" y="'+(T+26)+'" width="'+X(years).toFixed(1)+'" height="7" rx="1.5" fill="#5c6f7a" opacity="0.5"/>';
+  const rowLbls =
+    '<text x="2" y="'+(T+2)+'" fill="#93a4af" font-size="9.5" font-family="ui-monospace,monospace">MOBILE</text>'+
+    '<text x="2" y="'+(T+25)+'" fill="#93a4af" font-size="9.5" font-family="ui-monospace,monospace">STATIC</text>';
+  document.getElementById("gantt").innerHTML = svgWrap(grid+tix+mSegs+statRec+rowLbls, W, H);
+}
+
+function fmtAxis(v){
+  const s = Math.abs(v);
+  if(s>=1e6){ const x = v/1e6; return (Math.abs(x - Math.round(x)) < 1e-6 ? Math.round(x) : x.toFixed(1)) + "M"; }
+  if(s>=1e5){ return (v/1e6).toFixed(1) + "M"; }
+  if(s>=1e3){ const x = v/1e3; return (Math.abs(x - Math.round(x)) < 1e-6 ? Math.round(x) : x.toFixed(0)) + "k"; }
+  return String(Math.round(v));
+}
+function niceNum(range, round){
+  const exp = Math.floor(Math.log10(range));
+  const base = range/Math.pow(10, exp);
+  let f;
+  if(round) f = base<1.5?1 : base<3?2 : base<7?5 : 10;
+  else      f = base<=1?1 : base<=2?2 : base<=5?5 : 10;
+  return f*Math.pow(10, exp);
+}
+function niceTicks(dataMin, dataMax){
+  if(dataMax-dataMin < 1e-9){ dataMin-=1; dataMax+=1; }
+  const step = niceNum((dataMax-dataMin)/4, true);
+  const mn = Math.floor(dataMin/step)*step;
+  const mx = Math.ceil(dataMax/step)*step;
+  return {mn, mx, step};
+}
+
+/* ================================================================ DEPLOYMENT LIST ================================================================ */
+function fillDeplist(){
+  const el = document.getElementById("deplist");
+  const active = state.deps.filter(d=>d.off!==true);
+  active.forEach(d=>d._span = spanMonths(d, state.horizon));
+  const confs = conflictMonths(active);
+  active.forEach((d,i)=>d._conf = confs[i]);
+  const confByUc = {};
+  active.forEach(d=>{ confByUc[state.deps.indexOf(d)] = d._conf; });
+  const {mw, mwh} = state;
+  const kW=mw*1000, kWh=mwh*1000;
+  const hz = state.horizon;
+  let html="";
+  state.deps.forEach((d,i)=>{
+    const uc = UC_MAP[d.uc];
+    const on = d.off!==true;
+    const conf = confByUc[i] || 0;
+    const rev = on ? depTotalRev(d, kW, kWh) : 0;
+    const rate = uc.basis==="kw"
+      ? '<div class="ctl"><div class="row"><label>Rent · '+uc.name.split(" ")[0]+' pricing</label><span class="val">$'+uc.rate+'<small> /kW-mo</small></span></div><input type="range" min="8" max="70" step="1" value="'+uc.rate+'" data-i="rate" data-idx="'+i+'">'
+        + (uc.seasonShare<1 ? '<div class="mini-note">Season window: pays '+Math.round(uc.seasonShare*12)+' mo/yr of deployed time.</div>' : '') + '</div>'
+      : '<div class="ctl"><div class="row"><label>Payout per MWh moved</label><span class="val">$'+uc.rate+'<small> /MWh</small></span></div><input type="range" min="60" max="160" step="5" value="'+uc.rate+'" data-i="rate" data-idx="'+i+'"><div class="mini-note">'+uc.cyclesPerMonth+' discharge cycles/mo · pays '+Math.round(uc.seasonShare*12)+' mo/yr of deployed time.</div></div>';
+    html += '<div class="card-out"><div class="card'+(on?"":" off")+(conf>0.001?" conflict":"")+'" data-idx="'+i+'">'+
+      '<h3><span class="dot" style="background:'+uc.color+'"></span>'+uc.name+'<span class="loc">'+uc.loc+'</span>'+
+      '<label class="sw"><input type="checkbox" '+(on?"checked":"")+' data-i="on" data-idx="'+i+'"> on</label>'+
+      '<button class="del" data-i="del" data-idx="'+i+'" title="remove">&times;</button></h3>'+
+      '<div class="subgrid">'+
+        '<div class="ctl"><div class="row"><label>Starts in</label><span class="val">yr '+d.start.toFixed(1)+'</span></div><input type="range" min="0" max="'+(hz-1)+'" step="0.1" value="'+d.start+'" data-i="start" data-idx="'+i+'"></div>'+
+        '<div class="ctl"><div class="row"><label>Stays</label><span class="val">'+d.months+'<small> mo</small></span></div><input type="range" min="2" max="48" step="1" value="'+d.months+'" data-i="months" data-idx="'+i+'"></div>'+
+        rate+
+      '</div>'+
+      (conf>0.001 ? '<div class="confbadge">⚠ '+Math.round(conf)+' months overlap another deployment — conflicted months earn nothing</div>' : '')+
+      '<div class="revline"><span>lifetime revenue from this stint:</span> '+Mnum(rev)+'</div>'+
+    '</div></div>';
+  });
+  el.innerHTML = html || '<div class="mini-note" style="padding:8px 2px">No deployments yet — add one from the library, or load a scenario.</div>';
+  // bind inside render: use delegation at #schedule level instead of per-node to survive re-render
+}
+function fillAddSelect(){
+  const el = document.getElementById("i-adduc");
+  const used = new Set(state.deps.map(d=>d.uc));
+  const avail = UC.filter(u=>!used.has(u.id));
+  el.innerHTML = avail.map(u=>'<option value="'+u.id+'">'+u.name+' — '+u.loc+'</option>').join("") || '<option value="">All applications deployed… reset to add more</option>';
+  const btn = document.getElementById("btnAdd");
+  btn.disabled = avail.length===0;
+  btn.textContent = avail.length===0 ? "No more apps" : "+ Add deployment";
+}
+
+/* ================================================================ EVENTS ================================================================ */
+function debounce(fn, ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), ms); }; }
+
+document.getElementById("i-mw").addEventListener("input", e=>{ state.mw=parseFloat(e.target.value); render(); });
+document.getElementById("i-mwh").addEventListener("input", e=>{ state.mwh=parseFloat(e.target.value); render(); });
+document.getElementById("i-capex").addEventListener("input", e=>{ state.capex=parseFloat(e.target.value); render(); });
+document.getElementById("i-opex").addEventListener("input", e=>{ state.opex=parseFloat(e.target.value); render(); });
+document.getElementById("i-mob").addEventListener("input", e=>{ state.mob=parseFloat(e.target.value)*1000; render(); });
+document.getElementById("i-disc").addEventListener("input", e=>{ state.disc=parseFloat(e.target.value)/100; render(); });
+document.getElementById("i-horizon").addEventListener("input", e=>{ state.horizon=parseInt(e.target.value,10); render(); });
+document.getElementById("i-statbase").addEventListener("change", e=>{ state.statBase=e.target.value; render(); });
+
+document.getElementById("seg-chem").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  state.chem = b.dataset.chem;
+  document.querySelectorAll("#seg-chem button").forEach(x=>x.classList.toggle("on", x===b));
+  render();
+});
+document.getElementById("seg-therm").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  state.therm = b.dataset.therm;
+  document.querySelectorAll("#seg-therm button").forEach(x=>x.classList.toggle("on", x===b));
+  render();
+});
+document.getElementById("seg-preset").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  state.deps = buildPreset(b.dataset.preset);
+  state.optMsg = "";
+  document.querySelectorAll("#seg-preset button").forEach(x=>x.classList.toggle("on", x===b));
+  render();
+});
+document.getElementById("btnOpt").addEventListener("click", ()=>{
+  applyOptimized();
+  document.querySelectorAll("#seg-preset button").forEach(x=>x.classList.remove("on"));
+});
+
+document.getElementById("btnAdd").addEventListener("click", ()=>{
+  const sel = document.getElementById("i-adduc");
+  const id = sel.value; if(!id) return;
+  const uc = UC_MAP[id];
+  const lastEnd = state.deps.length ? Math.max(0, ...state.deps.map(d=>d.start + d.months/12)) : 0;
+  state.deps.push({uc:id, start: Math.min(state.horizon-0.5, lastEnd + 0.2), months: uc.defaultMonths});
+  state.optMsg = "";
+  render();
+});
+document.getElementById("btnReset").addEventListener("click", ()=>{
+  state.deps = buildPreset("pitch");
+  state.mw=3; state.mwh=12; state.chem="LFP"; state.therm="Air";
+  state.capex=420; state.opex=12; state.mob=60000; state.disc=0.10; state.horizon=10; state.statBase="seasonal";
+  state.optMsg = "";
+  document.querySelector("#i-mw").value=3; document.querySelector("#i-mwh").value=12;
+  document.querySelector("#i-capex").value=420; document.querySelector("#i-opex").value=12;
+  document.querySelector("#i-mob").value=60; document.querySelector("#i-disc").value=10; document.querySelector("#i-horizon").value=10;
+  document.querySelectorAll("#seg-chem button").forEach(x=>x.classList.toggle("on", x.dataset.chem==="LFP"));
+  document.querySelectorAll("#seg-therm button").forEach(x=>x.classList.toggle("on", x.dataset.therm==="Air"));
+  document.querySelectorAll("#seg-preset button").forEach(x=>x.classList.toggle("on", x.dataset.preset==="pitch"));
+  render();
+});
+
+document.getElementById("deplist").addEventListener("input", e=>{
+  const ctl = e.target.closest("input[data-idx]"); if(!ctl) return;
+  const i = +ctl.dataset.idx, key = ctl.dataset.i;
+  if(state.deps[i]===undefined) return;
+  if(key==="rate") UC_MAP[state.deps[i].uc].rate = parseFloat(ctl.value);
+  if(key==="start") state.deps[i].start = parseFloat(ctl.value);
+  if(key==="months") state.deps[i].months = parseInt(ctl.value,10);
+  state.optMsg = "";
+  debouncedRender();
+});
+document.getElementById("deplist").addEventListener("change", e=>{
+  const ctl = e.target.closest("input[data-idx]"); if(!ctl) return;
+  const i = +ctl.dataset.idx;
+  if(ctl.dataset.i==="on") state.deps[i].off = !ctl.checked;
+  state.optMsg = "";
+  render();
+});
+document.getElementById("deplist").addEventListener("click", e=>{
+  const del = e.target.closest("button[data-i=del]"); if(!del) return;
+  const i = +del.dataset.idx;
+  state.deps.splice(i,1);
+  render();
+});
+
+/* --- copy summary --- */
+const debouncedRender = debounce(render, 45);
+document.getElementById("btnCopy").addEventListener("click", ()=>{
+  const mob = runMobile(), sta = runStationary();
+  const lines = [
+    "MOBILE BESS — FLEET ECONOMICS SUMMARY ("+state.horizon+"-yr life, "+state.mw.toFixed(1)+" MW / "+state.mwh+" MWh unit)",
+    "",
+    "Mobile (redeployed fleet logic): NPV "+M(mob.npv)+" · IRR "+(mob.irr==null?"—":pct(mob.irr))+" · payback "+(mob.pay<0?"—":"yr "+mob.pay),
+    "Stationary (one site):           NPV "+M(sta.npv)+" · IRR "+(sta.irr==null?"—":pct(sta.irr)),
+    "Value multiple vs stationary:    "+(sta.npv>0?(mob.npv/sta.npv).toFixed(1)+"×":(sta.npv<0&&mob.npv>0?(mob.npv/Math.abs(sta.npv)).toFixed(1)+"× vs a losing stationary case":"n/a")),
+    "Capex: "+Mnum(-mob.capexTotal)+" · Total mobility spend: "+(mob.moves/1000).toFixed(0)+"k over "+state.deps.length+" deployments",
+    "Earning days/yr: mobile "+days(mob.earningDays)+" vs stationary "+days(sta.earningDays),
+    "",
+    "Deployments:"
+  ];
+  state.deps.forEach(d=>{
+    const uc=UC_MAP[d.uc];
+    lines.push("  • yr "+d.start.toFixed(1)+" · "+d.months+" mo — "+uc.name+" ("+uc.loc+")");
+  });
+  lines.push("", "Illustrative model — rates, capex, O&M and mobilization are editable assumptions. Company claims per poweredison.com. No affiliation.");
+  const txt = lines.join("\n");
+  const done = ()=>{
+    const b = document.getElementById("btnCopy");
+    b.textContent = "Copied ✓"; setTimeout(()=>b.textContent="Copy summary", 1400);
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done).catch(()=>{ fallbackCopy(txt); done(); });
+  } else { fallbackCopy(txt); done(); }
+});
+function fallbackCopy(txt){
+  const ta = document.createElement("textarea");
+  ta.value = txt; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); }catch(e){}
+  document.body.removeChild(ta);
+}
+
+/* --- init --- */
+(function init(){
+  // stationary benchmark selector
+  const sel = document.getElementById("i-statbase");
+  sel.innerHTML = UC.map(u=>'<option value="'+u.id+'"'+(u.id==="seasonal"?" selected":"")+'>'+u.name+'</option>').join("");
+  state.deps = buildPreset("pitch");
+  render();
+})();
+</script>
+</body>
+</html>
