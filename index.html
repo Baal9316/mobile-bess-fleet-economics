@@ -33,6 +33,7 @@
   .claims span b{color:var(--amber2);font-weight:600}
   /* ---------- layout ---------- */
   .grid{display:grid;grid-template-columns:minmax(0,290px) minmax(0,480px) minmax(0,330px);gap:14px;align-items:start}
+  .grid > *{min-width:0}
   @media(max-width:1240px){.grid{grid-template-columns:minmax(0,290px) minmax(0,1fr)}.grid>#results{grid-column:1/-1}}
   @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
   .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
@@ -73,7 +74,7 @@
   .revline span{color:var(--faint)}
   .card.conflict{border-color:var(--red);box-shadow:0 0 0 1px rgba(226,96,74,.35) inset}
   .confbadge{font-family:var(--mono);font-size:10px;color:var(--red);margin-top:3px;text-align:right}
-  @media(min-width:1180px){#deplist{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;align-items:start}}
+  @media(min-width:1180px){#deplist{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;align-items:start}#deplist>*{min-width:0}}
   /* ---------- gantt ---------- */
   .gantt-wrap{margin-top:14px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
   .gantt-wrap h2{font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:8px}
